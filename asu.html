@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ndra Dev Multi-Game Pro ⚡</title>
+    <style>
+        :root {
+            --primary: #007bff;
+            --bg: #f0f2f5;
+            --text: #333;
+            --board: #fff;
+            --cell-size: 180px; 
+            --win-color: #ffca28;
+        }
+
+        @media (max-width: 600px) {
+            :root { --cell-size: 120px; }
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; transition: all 0.3s ease; }
+        
+        body { 
+            background-color: var(--bg); 
+            color: var(--text); 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            min-height: 100vh;
+            position: relative;
+            padding-bottom: 100px;
+            overflow-x: hidden;
+        }
+
+        /* --- Navbar & Sidebar --- */
+        .navbar { 
+            width: 100%; background: var(--primary); padding: 15px 20px; 
+            color: white; display: flex; align-items: center; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15); position: fixed; top: 0; z-index: 1000; 
+        }
+        .menu-btn { font-size: 26px; cursor: pointer; margin-right: 20px; }
+        .nav-title { font-size: 1.4rem; font-weight: bold; }
+
+        .sidebar { 
+            position: fixed; left: -300px; top: 0; width: 300px; height: 100%; 
+            background: #fff; box-shadow: 5px 0 15px rgba(0,0,0,0.2); 
+            z-index: 1001; padding-top: 70px; overflow-y: auto;
+        }
+        .sidebar.active { left: 0; }
+        .sidebar-item { padding: 12px 25px; cursor: pointer; border-bottom: 1px solid #eee; font-weight: 600; font-size: 0.95rem; }
+        .sidebar-item:hover { background: #f0f7ff; color: var(--primary); }
+        .sidebar-label { padding: 15px 25px 5px 25px; font-size: 0.75rem; color: #888; text-transform: uppercase; font-weight: bold; border-top: 1px solid #eee; }
+
+        .overlay { 
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0,0,0,0.5); z-index: 1000; 
+        }
+        .overlay.active { display: block; }
+
+        /* --- Game Containers --- */
+        .game-view { display: none; width: 100%; padding-top: 100px; flex-direction: column; align-items: center; }
+        .game-view.active { display: flex; }
+
+        /* --- Tic Tac Toe --- */
+        .scoreboard { 
+            display: flex; gap: 20px; background: white; padding: 10px 40px; 
+            border-radius: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); margin-bottom: 30px; 
+        }
+        .board { 
+            display: grid; grid-template-columns: repeat(3, var(--cell-size)); 
+            gap: 20px; background: var(--primary); padding: 20px; border-radius: 30px; 
+            box-shadow: 0 25px 50px rgba(0,0,0,0.25);
+        }
+        .cell { 
+            width: var(--cell-size); height: var(--cell-size); background: white; 
+            border-radius: 20px; display: flex; justify-content: center; align-items: center; 
+            font-size: 6rem; font-weight: 900; cursor: pointer; color: var(--primary); 
+            user-select: none;
+        }
+        .winner-cell { background-color: var(--win-color) !important; color: white !important; transform: scale(1.05); z-index: 10; }
+
+        /* --- Memory Card Info & Grid --- */
+        .memory-info { display: flex; align-items: center; gap: 10px; margin-bottom: 25px; flex-wrap: wrap; justify-content: center; }
+        .info-box { background: white; padding: 10px 20px; border-radius: 50px; font-weight: 800; box-shadow: 0 4px 10px rgba(0,0,0,0.05); font-size: 1rem; border: 2px solid var(--primary); display: flex; align-items: center; gap: 5px; }
+        
+        .memory-grid { 
+            display: grid; gap: 15px; background: var(--primary); padding: 25px; border-radius: 35px; 
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+        }
+        .card { 
+            background: white; border-radius: 15px; 
+            cursor: pointer; position: relative; transform-style: preserve-3d; transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1); 
+        }
+        .card.easy-size { width: 110px; height: 145px; }
+        .card.hard-size { width: 75px; height: 100px; }
+
+        @media (max-width: 500px) {
+            .card.easy-size { width: 80px; height: 110px; }
+            .card.hard-size { width: 55px; height: 75px; }
+        }
+
+        .card.flipped { transform: rotateY(180deg); }
+        .card-front, .card-back { 
+            position: absolute; width: 100%; height: 100%; backface-visibility: hidden; 
+            display: flex; justify-content: center; align-items: center; border-radius: 15px; 
+        }
+        .card-front { background: white; transform: rotateY(180deg); font-size: 3rem; }
+        .card-back { background: #f0f0f0; color: var(--primary); font-weight: bold; font-size: 2.5rem; border: 2px solid rgba(0,0,0,0.05); }
+
+        /* --- GUI Soft Modal --- */
+        #gui-modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.4); backdrop-filter: blur(10px); z-index: 2000; justify-content: center; align-items: center;
+        }
+        .modal-content {
+            background: white; padding: 45px; border-radius: 40px; text-align: center; width: 85%; max-width: 400px;
+            box-shadow: 0 30px 70px rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.4);
+        }
+        .modal-content h2 { font-size: 2rem; margin-bottom: 25px; color: #333; font-weight: 800; }
+        .modal-stats { background: #fafafa; padding: 20px; border-radius: 30px; margin-bottom: 30px; border: 1px solid #eee; }
+        .modal-stats p { margin: 12px 0; font-size: 1.15rem; color: #555; font-weight: 600; }
+        .modal-stats span { color: var(--primary); font-weight: 800; }
+
+        /* --- Buttons --- */
+        .controls { margin-top: 40px; display: flex; gap: 20px; }
+        .btn { padding: 18px 35px; border: none; border-radius: 60px; cursor: pointer; font-weight: bold; color: white; background: var(--primary); box-shadow: 0 8px 20px rgba(0,0,0,0.15); font-size: 1.1rem; }
+        .btn-dark { background: #222; }
+        .btn:active { transform: scale(0.95); }
+        
+        /* Tombol Mulai di Samping Waktu */
+        .btn-start-mini { 
+            background: #28a745; 
+            padding: 10px 25px; 
+            border: none; 
+            border-radius: 50px; 
+            color: white; 
+            font-weight: 800; 
+            cursor: pointer; 
+            box-shadow: 0 4px 10px rgba(40,167,69,0.2);
+            font-size: 0.9rem;
+            text-transform: uppercase;
+        }
+
+        .footer { position: fixed; bottom: 20px; width: 100%; text-align: center; font-size: 0.95rem; font-weight: bold; color: #bbb; letter-spacing: 1px; }
+    </style>
+</head>
+<body>
+
+    <div class="navbar">
+        <div class="menu-btn" onclick="toggleSidebar()">☰</div>
+        <div class="nav-title" id="game-title">TTC Ndraa Dev</div>
+    </div>
+
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-label">Pilih Permainan</div>
+        <div class="sidebar-item" onclick="showGame('ttc')">❌ Tic Tac Toe</div>
+        <div class="sidebar-item" onclick="showGame('memory')">🧠 Memory Card</div>
+        
+        <div id="side-ttc-menu">
+            <div class="sidebar-label">Mode Tic Tac Toe</div>
+            <div class="sidebar-item" onclick="ttcSetMode('pvp')">👥 Player vs Player</div>
+            <div class="sidebar-item" onclick="ttcSetMode('easy')">🤖 vs Bot (Easy)</div>
+            <div class="sidebar-item" onclick="ttcSetMode('hard')">🔥 vs Bot (Hard)</div>
+        </div>
+
+        <div id="side-mem-menu" style="display:none">
+            <div class="sidebar-label">Mode Memory Card</div>
+            <div class="sidebar-item" onclick="prepareMemory('easy')">🟢 Easy (4x4)</div>
+            <div class="sidebar-item" onclick="prepareMemory('hard')">🔴 Hard (5x6)</div>
+        </div>
+
+        <div class="sidebar-label">Tema Warna</div>
+        <div style="padding: 10px 25px; display: flex; gap: 10px;">
+            <div onclick="setTheme('#007bff')" style="width:40px; height:40px; background:#007bff; border-radius:50%; cursor:pointer;"></div>
+            <div onclick="setTheme('#ff4d4d')" style="width:40px; height:40px; background:#ff4d4d; border-radius:50%; cursor:pointer;"></div>
+            <div onclick="setTheme('#a020f0')" style="width:40px; height:40px; background:#a020f0; border-radius:50%; cursor:pointer;"></div>
+            <div onclick="setTheme('#ffcc00')" style="width:40px; height:40px; background:#ffcc00; border-radius:50%; cursor:pointer;"></div>
+        </div>
+    </div>
+
+    <div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+
+    <div id="view-ttc" class="game-view active">
+        <div class="scoreboard">
+            <div style="text-align:center"><div id="scoreX" style="font-size:2rem; color:var(--primary); font-weight:900">0</div>X</div>
+            <div style="align-self:center; font-weight:bold; color:#ccc; font-size: 1.5rem">VS</div>
+            <div style="text-align:center"><div id="scoreO" style="font-size:2rem; color:var(--primary); font-weight:900">0</div>O</div>
+        </div>
+        <div id="ttc-status" style="margin-bottom:30px; font-weight:800; background:white; padding:15px 40px; border-radius:50px; box-shadow:0 6px 12px rgba(0,0,0,0.05); font-size:1.2rem;">Giliran X</div>
+        <div class="board" id="ttc-board">
+            <div class="cell" onclick="ttcMove(0)"></div><div class="cell" onclick="ttcMove(1)"></div><div class="cell" onclick="ttcMove(2)"></div>
+            <div class="cell" onclick="ttcMove(3)"></div><div class="cell" onclick="ttcMove(4)"></div><div class="cell" onclick="ttcMove(5)"></div>
+            <div class="cell" onclick="ttcMove(6)"></div><div class="cell" onclick="ttcMove(7)"></div><div class="cell" onclick="ttcMove(8)"></div>
+        </div>
+        <div class="controls">
+            <button class="btn" onclick="ttcReset()">RESET GAME</button>
+            <button class="btn btn-dark" onclick="ttcResetScore()">RESET SCORE</button>
+        </div>
+    </div>
+
+    <div id="view-memory" class="game-view">
+        <div class="memory-info">
+            <div class="info-box">⏳ <span id="mem-timer">60</span>s</div>
+            <button id="btn-start-mem" class="btn-start-mini" onclick="startMemoryTimer()">MULAI</button>
+            <div class="info-box">✅ <span id="mem-match">0</span> Pairs</div>
+        </div>
+        <div class="memory-grid" id="mem-grid"></div>
+    </div>
+
+    <div id="gui-modal">
+        <div class="modal-content">
+            <h2 id="modal-title">HASIL GAME</h2>
+            <div class="modal-stats">
+                <p>Waktu Selesai: <span id="res-time">0</span> Detik</p>
+                <p>Pasangan Kartu: <span id="res-cards">0</span></p>
+            </div>
+            <button class="btn" style="width:100%" onclick="closeModal()">COBA LAGI</button>
+        </div>
+    </div>
+
+    <footer class="footer">Aplikasi ini dikembangkan oleh Ndra Dev</footer>
+
+    <script>
+        // --- Core Navigation ---
+        function toggleSidebar() { 
+            document.getElementById('sidebar').classList.toggle('active'); 
+            document.getElementById('overlay').classList.toggle('active'); 
+        }
+
+        function setTheme(color) { 
+            document.documentElement.style.setProperty('--primary', color); 
+        }
+
+        function showGame(game) {
+            document.querySelectorAll('.game-view').forEach(v => v.classList.remove('active'));
+            document.getElementById('side-ttc-menu').style.display = game === 'ttc' ? 'block' : 'none';
+            document.getElementById('side-mem-menu').style.display = game === 'memory' ? 'block' : 'none';
+            
+            if(game === 'ttc') {
+                document.getElementById('view-ttc').classList.add('active');
+                document.getElementById('game-title').innerText = "TTC Ndraa Dev";
+                ttcReset();
+            } else {
+                document.getElementById('view-memory').classList.add('active');
+                document.getElementById('game-title').innerText = "Memory Card";
+                prepareMemory('easy');
+            }
+            toggleSidebar();
+        }
+
+        // --- Tic Tac Toe ---
+        let ttcState = ["", "", "", "", "", "", "", "", ""];
+        let ttcPlayer = "X";
+        let ttcActive = true;
+        let ttcScores = {X: 0, O: 0};
+        let ttcMode = 'pvp';
+
+        function ttcSetMode(m) { ttcMode = m; ttcReset(); toggleSidebar(); }
+
+        function ttcMove(idx) {
+            if (ttcState[idx] !== "" || !ttcActive) return;
+            ttcState[idx] = ttcPlayer;
+            document.querySelectorAll('#ttc-board .cell')[idx].innerText = ttcPlayer;
+            if(!checkTtc()) {
+                ttcPlayer = ttcPlayer === "X" ? "O" : "X";
+                document.getElementById('ttc-status').innerText = `Giliran ${ttcPlayer}`;
+                if(ttcMode !== 'pvp' && ttcPlayer === "O") setTimeout(ttcBot, 500);
+            }
+        }
+
+        function ttcBot() {
+            let move;
+            if(ttcMode === 'easy') {
+                let av = ttcState.map((v,i) => v===""?i:null).filter(v=>v!==null);
+                move = av[Math.floor(Math.random()*av.length)];
+            } else { move = ttcBestMove(); }
+            if(move !== undefined) ttcMove(move);
+        }
+
+        function ttcBestMove() {
+            let best = -Infinity; let move;
+            for(let i=0; i<9; i++) {
+                if(ttcState[i]==="") {
+                    ttcState[i]="O"; let s = minimax(ttcState, 0, false); ttcState[i]="";
+                    if(s > best) { best = s; move = i; }
+                }
+            } return move;
+        }
+
+        function minimax(b, d, isM) {
+            let res = checkSilent();
+            if(res) return {O:10, X:-10, tie:0}[res];
+            if(isM) {
+                let s = -Infinity;
+                for(let i=0; i<9; i++) if(b[i]===""){b[i]="O"; s=Math.max(s, minimax(b,d+1,false)); b[i]="";}
+                return s;
+            } else {
+                let s = Infinity;
+                for(let i=0; i<9; i++) if(b[i]===""){b[i]="X"; s=Math.min(s, minimax(b,d+1,true)); b[i]="";}
+                return s;
+            }
+        }
+
+        function checkSilent() {
+            const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            for(let c of wins) if(ttcState[c[0]] && ttcState[c[0]]===ttcState[c[1]] && ttcState[c[0]]===ttcState[c[2]]) return ttcState[c[0]];
+            return ttcState.includes("") ? null : 'tie';
+        }
+
+        function checkTtc() {
+            let res = checkSilent();
+            if(res) {
+                ttcActive = false;
+                if(res === 'tie') { document.getElementById('ttc-status').innerText = "Seri! 🤝"; }
+                else {
+                    document.getElementById('ttc-status').innerText = `Pemenang: ${res}! 🏆`;
+                    ttcScores[res]++;
+                    document.getElementById('score'+res).innerText = ttcScores[res];
+                    const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+                    for(let c of wins) if(ttcState[c[0]] && ttcState[c[0]]===ttcState[c[1]] && ttcState[c[0]]===ttcState[c[2]]) {
+                        c.forEach(i => document.querySelectorAll('#ttc-board .cell')[i].classList.add('winner-cell'));
+                    }
+                }
+                return true;
+            } return false;
+        }
+
+        function ttcReset() {
+            ttcState = ["", "", "", "", "", "", "", "", ""]; ttcPlayer = "X"; ttcActive = true;
+            document.getElementById('ttc-status').innerText = "Giliran X";
+            document.querySelectorAll('#ttc-board .cell').forEach(c => { c.innerText = ""; c.classList.remove('winner-cell'); });
+        }
+
+        function ttcResetScore() {
+            ttcScores = {X:0, O:0};
+            document.getElementById('scoreX').innerText = "0";
+            document.getElementById('scoreO').innerText = "0";
+            ttcReset();
+        }
+
+        // --- Memory Card ---
+        let memMatched = 0; let memTimer = 60; let memInterval; let memFlipped = []; 
+        let memCanFlip = false; 
+        let isMemRunning = false;
+        const icons = ['🔥','⚡','💎','🚀','🌈','🍎','⚽','🎸','🍔','🛸','🦊','🐳','🍕','🍪','🍦','🎈'];
+
+        function prepareMemory(mode) {
+            clearInterval(memInterval);
+            isMemRunning = false;
+            memCanFlip = false;
+            document.getElementById('btn-start-mem').style.display = 'block';
+            
+            const grid = document.getElementById('mem-grid');
+            grid.innerHTML = ""; memMatched = 0; memTimer = 60; memFlipped = [];
+            document.getElementById('mem-match').innerText = "0";
+            document.getElementById('mem-timer').innerText = "60";
+
+            let cols = mode === 'easy' ? 4 : 5;
+            let rows = mode === 'easy' ? 4 : 6;
+            grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+            
+            let numPairs = (cols * rows) / 2;
+            let gameSet = [...icons.slice(0, numPairs), ...icons.slice(0, numPairs)].sort(() => Math.random() - 0.5);
+
+            gameSet.forEach(emoji => {
+                const card = document.createElement('div');
+                card.className = 'card ' + (mode === 'easy' ? 'easy-size' : 'hard-size');
+                card.dataset.val = emoji;
+                card.innerHTML = `<div class="card-front">${emoji}</div><div class="card-back">?</div>`;
+                card.onclick = () => flipCard(card);
+                grid.appendChild(card);
+            });
+            toggleSidebar();
+        }
+
+        function startMemoryTimer() {
+            if(isMemRunning) return;
+            isMemRunning = true;
+            memCanFlip = true;
+            document.getElementById('btn-start-mem').style.display = 'none';
+
+            memInterval = setInterval(() => {
+                memTimer--;
+                document.getElementById('mem-timer').innerText = memTimer;
+                if(memTimer <= 0) endGame(false);
+            }, 1000);
+        }
+
+        function flipCard(card) {
+            if(!memCanFlip || card.classList.contains('flipped') || memFlipped.includes(card)) return;
+            card.classList.add('flipped');
+            memFlipped.push(card);
+            if(memFlipped.length === 2) {
+                memCanFlip = false;
+                if(memFlipped[0].dataset.val === memFlipped[1].dataset.val) {
+                    memMatched++;
+                    document.getElementById('mem-match').innerText = memMatched;
+                    memFlipped = []; memCanFlip = true;
+                    if(memMatched === document.querySelectorAll('.card').length/2) endGame(true);
+                } else {
+                    setTimeout(() => { memFlipped.forEach(c => c.classList.remove('flipped')); memFlipped = []; memCanFlip = true; }, 700);
+                }
+            }
+        }
+
+        function endGame(win) {
+            clearInterval(memInterval);
+            isMemRunning = false;
+            memCanFlip = false;
+            document.getElementById('gui-modal').style.display = 'flex';
+            document.getElementById('modal-title').innerText = win ? "LUAR BIASA! 🎉" : "WAKTU HABIS! ⏱️";
+            document.getElementById('res-time').innerText = 60 - memTimer;
+            document.getElementById('res-cards').innerText = memMatched;
+        }
+
+        function closeModal() { 
+            document.getElementById('gui-modal').style.display = 'none'; 
+            prepareMemory('easy'); 
+        }
+    </script>
+</body>
+</html>
